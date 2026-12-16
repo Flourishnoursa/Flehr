@@ -1,0 +1,52 @@
+name: Build Windows VST3
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'site/**'
+      - 'netlify.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Flehr_VST3 Flehr_Standalone FlehrFX_VST3 FlehrFX_Standalone
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -Recurse "build/Flehr_artefacts/Release/VST3/Flehr.vst3" dist/
+          Copy-Item -Recurse "build/FlehrFX_artefacts/Release/VST3/FlehrFX.vst3" dist/
+          Copy-Item "build/Flehr_artefacts/Release/Standalone/Flehr.exe" dist/
+          Copy-Item "build/FlehrFX_artefacts/Release/Standalone/FlehrFX.exe" dist/
+          Copy-Item README.md dist/
+          Copy-Item Resources/OFL-Barlow.txt dist/
+          Compress-Archive -Path dist/* -DestinationPath Flehr-Windows-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flehr-Windows-x64
+          path: Flehr-Windows-x64.zip
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Flehr 1.0
+          make_latest: true
+          files: Flehr-Windows-x64.zip
+          body: |
+            Free generative synth Flehr (VST3 instrument) and its effects plugin FlehrFX (VST3) for 64-bit Windows, made by Sawdat.
+            Unzip, copy "Flehr.vst3" and "FlehrFX.vst3" to C:\Program Files\Common Files\VST3, then rescan plugins in your DAW.
